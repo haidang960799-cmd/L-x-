@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vòng Quay Lì Xì Tết - Thử Vận May Đầu Năm</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Thư viện pháo hoa -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Font chữ Google -->
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;900&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            background: radial-gradient(circle at top, #990000 0%, #5c0000 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-tet {
+            font-family: 'Playfair Display', serif;
+        }
+        /* Hiệu ứng hoa rơi */
+        .petal {
+            position: fixed;
+            top: -10%;
+            z-index: 1;
+            user-select: none;
+            pointer-events: none;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(360deg); opacity: 0.3; }
+        }
+        /* Viền đèn nhấp nháy quanh vòng quay */
+        .wheel-container {
+            position: relative;
+            box-shadow: 0 0 30px rgba(251, 191, 36, 0.4), inset 0 0 20px rgba(0,0,0,0.5);
+        }
+        .pointer {
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5));
+            z-index: 20;
+        }
+    </style>
+</head>
+<body class="text-amber-100 flex flex-col items-center justify-between py-6 px-4 relative">
+
+    <!-- Container chứa hoa mai/đào rơi -->
+    <div id="petals-container"></div>
+
+    <!-- Header -->
+    <header class="text-center z-10 mt-2 mb-4">
+        <div class="inline-block bg-amber-500/20 border border-amber-400/50 rounded-full px-4 py-1 text-xs font-semibold tracking-wider text-amber-300 uppercase mb-2">
+            ✨ Xuân Như Ý - Tết An Khang ✨
+        </div>
+        <h1 class="font-tet text-3xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-yellow-400 to-amber-500 drop-shadow-md">
+            VÒNG QUAY LÌ XÌ
+        </h1>
+        <p class="text-sm sm:text-base text-amber-200/80 mt-1">Thử thách nhân phẩm đầu năm - Quay là có quà!</p>
+    </header>
+
+    <!-- Khu vực Vòng Quay -->
+    <main class="relative flex flex-col items-center justify-center z-10 my-auto w-full max-w-md">
+        
+        <!-- Mũi tên chỉ định -->
+        <div class="pointer -mb-5 transform translate-y-1">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 22L3 5H21L12 22Z" fill="#FBBF24" stroke="#78350F" stroke-width="2" stroke-linejoin="round"/>
+                <circle cx="12" cy="8" r="2.5" fill="#DC2626"/>
+            </svg>
+        </div>
+
+        <!-- Khung Vòng Quay -->
+        <div class="wheel-container rounded-full p-3 sm:p-4 bg-gradient-to-b from-amber-400 via-yellow-600 to-amber-800 border-4 border-amber-200">
+            <div class="relative rounded-full overflow-hidden bg-red-900 shadow-inner">
+                <canvas id="wheelCanvas" class="block max-w-full h-auto"></canvas>
+                
+                <!-- Nút QUAY ở tâm vòng quay -->
+                <button id="spinBtn" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-b from-red-600 to-red-800 border-4 border-amber-300 shadow-xl flex flex-col items-center justify-center text-amber-200 font-bold hover:scale-105 active:scale-95 transition-all cursor-pointer z-10">
+                    <span class="text-sm sm:text-base tracking-wider">QUAY</span>
+                    <span class="text-[10px] font-normal text-amber-300/80">Lấy lộc</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Thông báo trạng thái lượt quay -->
+        <div id="statusBadge" class="mt-6 bg-black/30 backdrop-blur-sm border border-amber-500/30 rounded-xl px-4 py-2 text-center text-sm">
+            Bạn còn <span id="spinsLeft" class="font-bold text-amber-400 text-base">1</span> lượt quay may mắn
+        </div>
+
+    </main>
+
+    <!-- Footer & Nút Reset (Dành cho bạn test) -->
+    <footer class="z-10 mt-6 text-center text-xs text-amber-200/60">
+        <p>Chúc mừng năm mới! Vạn sự như ý, tỷ sự như mơ.</p>
+        <button id="resetDemoBtn" class="mt-2 underline hover:text-amber-300 transition cursor-pointer" title="Dùng để test lại vòng quay">
+            [Chế độ Test: Đặt lại lượt quay]
+        </button>
+    </footer>
+
+    <!-- Modal Hiển Thị Kết Quả -->
+    <div id="resultModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-gradient-to-b from-red-800 to-red-950 border-2 border-amber-400 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl transform scale-95 transition-transform duration-300 relative overflow-hidden" id="modalContent">
+            
+            <!-- Trang trí góc -->
+            <div class="absolute -top-6 -left-6 w-16 h-16 bg-amber-400/20 rounded-full blur-xl"></div>
+            <div class="absolute -bottom-6 -right-6 w-20 h-20 bg-amber-400/20 rounded-full blur-xl"></div>
+
+            <div class="text-4xl mb-2" id="resultEmoji">🧧</div>
+            <h2 class="font-tet text-2xl font-bold text-amber-300 mb-1" id="resultTitle">CHÚC MỪNG BẠN!</h2>
+            <p class="text-sm text-amber-100/80 mb-4" id="resultWish">Lộc xuân gõ cửa, cả năm ấm no!</p>
+            
+            <!-- Số tiền trúng thưởng -->
+            <div class="bg-black/30 border border-amber-500/40 rounded-2xl py-4 px-3 mb-5">
+                <p class="text-xs text-amber-300/80 uppercase tracking-wider mb-1">Phần thưởng của bạn</p>
+                <div class="text-3xl sm:text-4xl font-black text-amber-400 tracking-tight" id="resultAmount">
+                    50.000đ
+                </div>
+            </div>
+
+            <!-- Form nhập thông tin nhận tiền (Chỉ hiện nếu trúng tiền > 0) -->
+            <div id="claimForm" class="space-y-3 text-left">
+                <div>
+                    <label class="block text-xs text-amber-200 mb-1">Tên của bạn:</label>
+                    <input type="text" id="userName" placeholder="VD: Nguyễn Văn A" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="block text-xs text-amber-200 mb-1">Ngân hàng / Ví Momo + STK:</label>
+                    <input type="text" id="bankInfo" placeholder="VD: MBBank - 0987654321" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <button id="copyClaimBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-red-950 font-bold text-sm shadow-lg hover:brightness-110 active:scale-98 transition cursor-pointer mt-2">
+                    📋 Sao chép kết quả để gửi đòi nợ
+                </button>
+                <p id="copySuccessMsg" class="text-center text-xs text-emerald-400 hidden mt-1">
+                    ✅ Đã copy! Hãy dán gửi cho chủ xị nhé!
+                </p>
+            </div>
+
+            <!-- Nút đóng modal -->
+            <button id="closeModalBtn" class="mt-4 text-xs text-amber-300/70 hover:text-amber-200 underline cursor-pointer">
+                Đóng lại
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. CẤU HÌNH PHẦN THƯỞNG & TỶ LỆ TRÚNG
+        // ==========================================
+        // weight: Trọng số (số càng lớn tỷ lệ trúng càng cao)
+        const PRIZES = [
+            { label: "10.000đ",   amount: 10000,  color: "#B91C1C", textColor: "#FEF08A", weight: 30, wish: "Mười phân vẹn mười, cả năm suôn sẻ!" },
+            { label: "50.000đ",   amount: 50000,  color: "#F59E0B", textColor: "#78350F", weight: 15, wish: "Năm mới phát tài, tiền vô như nước!" },
+            { label: "5.000đ",    amount: 5000,   color: "#991B1B", textColor: "#FEF08A", weight: 35, wish: "Của ít lòng nhiều, chúc bạn luôn vui vẻ!" },
+            { label: "100.000đ",  amount: 100000, color: "#D97706", textColor: "#FFFFFF", weight: 5,  wish: "Quá đỉnh! Nhân phẩm bùng nổ đầu năm!" },
+            { label: "Chúc may mắn", amount: 0,   color: "#7F1D1D", textColor: "#FCA5A5", weight: 10, wish: "Tình cảm là chính, tiền bạc quan trọng gì tầm này!" },
+            { label: "20.000đ",   amount: 20000,  color: "#B45309", textColor: "#FEF08A", weight: 25, wish: "Song hỷ lâm môn, vạn sự bình an!" },
+            { label: "500.000đ",  amount: 500000, color: "#DC2626", textColor: "#FDE047", weight: 1,  wish: "TRÚNG ĐỘC ĐẮC! Mau chụp màn hình lại ngay!" },
+            { label: "Lì xì ngược", amount: -1,  color: "#450A0A", textColor: "#F87171", weight: 5,  wish: "Haha! Bạn phải lì xì ngược lại cho chủ web 50k nhé!" }
+        ];
+
+        // ==========================================
+        // 2. KHỞI TẠO BIẾN & CANVAS
+        // ==========================================
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const spinsLeftEl = document.getElementById('spinsLeft');
+        
+        let currentAngle = 0;
+        let isSpinning = false;
+        let spinsLeft = 1;
+
+        // Kiểm tra xem người dùng đã quay chưa (Chống F5)
+        const savedResult = localStorage.getItem('tet_lixi_result');
+        if (savedResult) {
+            spinsLeft = 0;
+            spinsLeftEl.textContent = "0";
+        }
+
+        // Điều chỉnh kích thước Canvas responsive
+        function resizeCanvas() {
+            const size = Math.min(window.innerWidth - 64, 340);
+            // Nhân với devicePixelRatio để nét căng trên màn hình Retina/điện thoại
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            canvas.style.width = `${size}px`;
+            canvas.style.height = `${size}px`;
+            ctx.scale(dpr, dpr);
+            drawWheel(size);
+        }
+
+        // Vẽ vòng quay
+        function drawWheel(size) {
+            const center = size / 2;
+            const radius = center - 4;
+            const arc = (2 * Math.PI) / PRIZES.length;
+
+            ctx.clearRect(0, 0, size, size);
+
+            for (let i = 0; i < PRIZES.length; i++) {
+                const angle = currentAngle + i * arc;
+                
+                // Vẽ rẻ quạt
+                ctx.beginPath();
+                ctx.fillStyle = PRIZES[i].color;
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, angle, angle + arc, false);
+                ctx.lineTo(center, center);
+                ctx.fill();
+
+                // Vẽ viền vàng phân cách giữa các ô
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = "#FCD34D";
+                ctx.stroke();
+
+                // Vẽ chữ
+                ctx.save();
+                ctx.translate(center, center);
+                ctx.rotate(angle + arc / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = PRIZES[i].textColor;
+                ctx.font = `bold ${size < 300 ? '12px' : '14px'} 'Be Vietnam Pro', sans-serif`;
+                ctx.fillText(PRIZES[i].label, radius - 18, 5);
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // 3. ÂM THANH TỔNG HỢP (WEB AUDIO API)
+        // ==========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTickSound() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.04);
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.04);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.04);
+        }
+
+        function playWinSound() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime + idx * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + idx * 0.1 + 0.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + idx * 0.1);
+                osc.stop(audioCtx.currentTime + idx * 0.1 + 0.4);
+            });
+        }
+
+        // ==========================================
+        // 4. LOGIC QUAY & TÍNH TOÁN TRÚNG THƯỞNG
+        // ==========================================
+        function getWeightedRandomIndex() {
+            const totalWeight = PRIZES.reduce((sum, item) => sum + item.weight, 0);
+            let random = Math.random() * totalWeight;
+            for (let i = 0; i < PRIZES.length; i++) {
+                if (random < PRIZES[i].weight) return i;
+                random -= PRIZES[i].weight;
+            }
+            return 0;
+        }
+
+        spinBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+
+            // Nếu đã hết lượt quay, hiển thị lại kết quả cũ
+            if (spinsLeft <= 0) {
+                const oldData = JSON.parse(localStorage.getItem('tet_lixi_result'));
+                if (oldData) showResultModal(oldData, true);
+                return;
+            }
+
+            isSpinning = true;
+            const winIndex = getWeightedRandomIndex();
+            const selectedPrize = PRIZES[winIndex];
+
+            // Tính toán góc dừng chính xác (Mũi tên nằm ở góc -90 độ tức 1.5 * PI)
+            const arc = (2 * Math.PI) / PRIZES.length;
+            const targetSliceCenter = winIndex * arc + arc / 2;
+            // Góc cần đạt tới để tâm của ô trúng nằm ở vị trí 12 giờ (3 * PI / 2)
+            let targetAngle = (1.5 * Math.PI) - targetSliceCenter;
+            // Thêm độ lệch ngẫu nhiên nhẹ trong ô cho tự nhiên
+            const randomOffset = (Math.random() - 0.5) * (arc * 0.6);
+            targetAngle += randomOffset;
+
+            // Quay thêm 6 đến 8 vòng tròn
+            const extraSpins = (6 + Math.floor(Math.random() * 3)) * 2 * Math.PI;
+            const finalAngle = targetAngle + extraSpins;
+
+            const duration = 5000; // 5 giây
+            const startTime = performance.now();
+            const startAngle = currentAngle % (2 * Math.PI);
+            let lastSector = -1;
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                // Hàm easing giảm tốc mượt mà (easeOutQuart)
+                const easeOut = 1 - Math.pow(1 - progress, 4);
+                currentAngle = startAngle + (finalAngle - startAngle) * easeOut;
+
+                // Phát tiếng tạch tạch khi kim đi qua từng ô
+                const currentSector = Math.floor(((currentAngle % (2 * Math.PI)) + 2 * Math.PI) / arc) % PRIZES.length;
+                if (currentSector !== lastSector) {
+                    playTickSound();
+                    lastSector = currentSector;
+                }
+
+                const size = parseFloat(canvas.style.width);
+                drawWheel(size);
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isSpinning = false;
+                    spinsLeft = 0;
+                    spinsLeftEl.textContent = "0";
+                    
+                    // Lưu kết quả vào máy người chơi
+                    localStorage.setItem('tet_lixi_result', JSON.stringify(selectedPrize));
+                    
+                    // Bắn pháo hoa & mở thông báo
+                    if (selectedPrize.amount > 0) {
+                        playWinSound();
+                        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                    }
+                    setTimeout(() => showResultModal(selectedPrize, false), 400);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        });
+
+        // ==========================================
+        // 5. XỬ LÝ MODAL & COPY KẾT QUẢ
+        // ==========================================
+        const modal = document.getElementById('resultModal');
+        const modalContent = document.getElementById('modalContent');
+        const claimForm = document.getElementById('claimForm');
+        let currentPrizeObj = null;
+
+        function showResultModal(prize, isReopen) {
+            currentPrizeObj = prize;
+            document.getElementById('resultAmount').textContent = prize.label;
+            document.getElementById('resultWish').textContent = prize.wish;
+
+            if (prize.amount > 0) {
+                document.getElementById('resultEmoji').textContent = "🧧";
+                document.getElementById('resultTitle').textContent = isReopen ? "BẠN ĐÃ NHẬN LỘC RỒI!" : "CHÚC MỪNG NĂM MỚI!";
+                claimForm.classList.remove('hidden');
+            } else if (prize.amount === -1) {
+                document.getElementById('resultEmoji').textContent = "😈";
+                document.getElementById('resultTitle').textContent = "Ố LÀ LA! DÍNH BẪY RỒI!";
+                claimForm.classList.add('hidden');
+            } else {
+                document.getElementById('resultEmoji').textContent = "🌸";
+                document.getElementById('resultTitle').textContent = "CHÚC BẠN MAY MẮN!";
+                claimForm.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => {
+            modal.classList.add('opacity-0');
+            modalContent.classList.remove('scale-100');
+            modalContent.classList.add('scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        });
+
+        // Nút Copy kết quả để gửi qua Messenger/Zalo
+        document.getElementById('copyClaimBtn').addEventListener('click', () => {
+            const name = document.getElementById('userName').value.trim() || "Ẩn danh";
+            const bank = document.getElementById('bankInfo').value.trim() || "Chưa nhập STK";
+            const textToCopy = `🧧 BÁO CÁO NHẬN LÌ XÌ TẾT 🧧\n- Người chơi: ${name}\n- Trúng giải: ${currentPrizeObj.label}\n- Thông tin nhận tiền: ${bank}\n(Chủ xị mau giải ngân lấy hên đầu năm nhé! 🎉)`;
+
+            // Tạo textarea tạm để copy an toàn trong mọi trình duyệt/iframe
+            const tempInput = document.createElement("textarea");
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempInput);
+
+            const msg = document.getElementById('copySuccessMsg');
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 4000);
+        });
+
+        // Nút reset để bạn test
+        document.getElementById('resetDemoBtn').addEventListener('click', () => {
+            localStorage.removeItem('tet_lixi_result');
+            spinsLeft = 1;
+            spinsLeftEl.textContent = "1";
+            currentAngle = 0;
+            drawWheel(parseFloat(canvas.style.width));
+        });
+
+        // ==========================================
+        // 6. HIỆU ỨNG HOA MAI / ĐÀO RƠI
+        // ==========================================
+        function createPetals() {
+            const container = document.getElementById('petals-container');
+            const emojis = ['🌸', '🌼', '✨'];
+            for (let i = 0; i < 18; i++) {
+                const petal = document.createElement('div');
+                petal.className = 'petal';
+                petal.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                petal.style.left = Math.random() * 100 + 'vw';
+                petal.style.fontSize = (Math.random() * 12 + 12) + 'px';
+                petal.style.animationDuration = (Math.random() * 5 + 5) + 's';
+                petal.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(petal);
+            }
+        }
+
+        // Khởi chạy khi tải trang
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            createPetals();
+        });
+    </script>
+</body>
+</html>
