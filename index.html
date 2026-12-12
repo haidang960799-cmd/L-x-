@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -122,19 +123,24 @@
             <!-- Form nhập thông tin nhận tiền (Chỉ hiện nếu trúng tiền > 0) -->
             <div id="claimForm" class="space-y-3 text-left">
                 <div>
-                    <label class="block text-xs text-amber-200 mb-1">Tên của bạn:</label>
-                    <input type="text" id="userName" placeholder="VD: Nguyễn Văn A" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                    <label class="block text-xs text-amber-200 mb-1">Tên của bạn <span class="text-red-400">*</span>:</label>
+                    <input type="text" id="userName" required placeholder="VD: Nguyễn Văn A" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
                 </div>
                 <div>
-                    <label class="block text-xs text-amber-200 mb-1">Ngân hàng / Ví Momo + STK:</label>
-                    <input type="text" id="bankInfo" placeholder="VD: MBBank - 0987654321" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                    <label class="block text-xs text-amber-200 mb-1">Ngân hàng / Ví Momo + STK <span class="text-red-400">*</span>:</label>
+                    <input type="text" id="bankInfo" required placeholder="VD: MBBank - 0987654321" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
                 </div>
-                <button id="copyClaimBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-red-950 font-bold text-sm shadow-lg hover:brightness-110 active:scale-98 transition cursor-pointer mt-2">
-                    📋 Sao chép kết quả để gửi đòi nợ
+                <div>
+                    <label class="block text-xs text-amber-200 mb-1">Lời chúc gửi chủ xị (không bắt buộc):</label>
+                    <input type="text" id="userMessage" placeholder="VD: Chúc năm mới phát tài nhé!" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                
+                <button id="sendEmailBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-red-950 font-bold text-sm shadow-lg hover:brightness-110 active:scale-98 transition cursor-pointer mt-2 flex items-center justify-center gap-2">
+                    <span>🚀 Xác nhận & Gửi yêu cầu nhận tiền</span>
                 </button>
-                <p id="copySuccessMsg" class="text-center text-xs text-emerald-400 hidden mt-1">
-                    ✅ Đã copy! Hãy dán gửi cho chủ xị nhé!
-                </p>
+                
+                <!-- Thông báo trạng thái gửi -->
+                <p id="statusMsg" class="text-center text-xs hidden mt-2 font-medium"></p>
             </div>
 
             <!-- Nút đóng modal -->
@@ -145,6 +151,12 @@
     </div>
 
     <script>
+        // ==========================================
+        // 0. CẤU HÌNH GMAIL NHẬN THÔNG BÁO (QUAN TRỌNG)
+        // ==========================================
+        // Thay địa chỉ Gmail của bạn vào dòng dưới đây:
+        const YOUR_GMAIL = "haidang960799@gmail.com"; 
+
         // ==========================================
         // 1. CẤU HÌNH PHẦN THƯỞNG & TỶ LỆ TRÚNG
         // ==========================================
@@ -392,31 +404,90 @@
             setTimeout(() => modal.classList.add('hidden'), 300);
         });
 
-        // Nút Copy kết quả để gửi qua Messenger/Zalo
-        document.getElementById('copyClaimBtn').addEventListener('click', () => {
-            const name = document.getElementById('userName').value.trim() || "Ẩn danh";
-            const bank = document.getElementById('bankInfo').value.trim() || "Chưa nhập STK";
-            const textToCopy = `🧧 BÁO CÁO NHẬN LÌ XÌ TẾT 🧧\n- Người chơi: ${name}\n- Trúng giải: ${currentPrizeObj.label}\n- Thông tin nhận tiền: ${bank}\n(Chủ xị mau giải ngân lấy hên đầu năm nhé! 🎉)`;
+        // Xử lý gửi thông tin tự động về Gmail qua FormSubmit API
+        const sendEmailBtn = document.getElementById('sendEmailBtn');
+        const statusMsg = document.getElementById('statusMsg');
 
-            // Tạo textarea tạm để copy an toàn trong mọi trình duyệt/iframe
-            const tempInput = document.createElement("textarea");
-            tempInput.value = textToCopy;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand("copy");
-            document.body.removeChild(tempInput);
+        sendEmailBtn.addEventListener('click', async () => {
+            const name = document.getElementById('userName').value.trim();
+            const bank = document.getElementById('bankInfo').value.trim();
+            const wish = document.getElementById('userMessage').value.trim() || "Không có lời nhắn";
 
-            const msg = document.getElementById('copySuccessMsg');
-            msg.classList.remove('hidden');
-            setTimeout(() => msg.classList.add('hidden'), 4000);
+            // Kiểm tra nhập thiếu thông tin
+            if (!name || !bank) {
+                statusMsg.textContent = "⚠️ Vui lòng nhập đầy đủ Tên và Số tài khoản nhé!";
+                statusMsg.className = "text-center text-xs text-amber-300 mt-2 font-medium block";
+                return;
+            }
+
+            // Kiểm tra xem chủ web đã đổi email mặc định chưa
+            if (YOUR_GMAIL === "email_cua_ban@gmail.com") {
+                statusMsg.textContent = "⚠️ Chủ web chưa cấu hình địa chỉ Gmail nhận thông báo!";
+                statusMsg.className = "text-center text-xs text-red-400 mt-2 font-medium block";
+                return;
+            }
+
+            // Trạng thái đang gửi
+            sendEmailBtn.disabled = true;
+            sendEmailBtn.innerHTML = `<span class="animate-pulse">⏳ Đang gửi thông tin...</span>`;
+            statusMsg.classList.add('hidden');
+
+            try {
+                const response = await fetch(`https://formsubmit.co/ajax/${YOUR_GMAIL}`, {
+                    method: "POST",
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        _subject: `🧧 LÌ XÌ TẾT: ${name} vừa trúng ${currentPrizeObj.label}!`,
+                        "Người trúng thưởng": name,
+                        "Số tiền trúng": currentPrizeObj.label,
+                        "Thông tin nhận tiền": bank,
+                        "Lời chúc": wish,
+                        "Thời gian quay": new Date().toLocaleString('vi-VN'),
+                        _template: "table" // Định dạng email dạng bảng cho đẹp
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    sendEmailBtn.innerHTML = `<span>✅ Đã gửi thành công!</span>`;
+                    sendEmailBtn.classList.remove('from-amber-400', 'to-yellow-500', 'text-red-950');
+                    sendEmailBtn.classList.add('bg-emerald-600', 'text-white');
+                    
+                    statusMsg.textContent = "🎉 Đã gửi thông tin cho chủ xị! Ngồi rung đùi chờ ting ting thôi!";
+                    statusMsg.className = "text-center text-xs text-emerald-400 mt-2 font-medium block";
+                    
+                    // Lưu trạng thái đã gửi để chống spam gửi lại nhiều lần
+                    localStorage.setItem('tet_lixi_claimed', 'true');
+                } else {
+                    throw new Error(result.message || "Lỗi gửi mail");
+                }
+            } catch (error) {
+                console.error(error);
+                sendEmailBtn.disabled = false;
+                sendEmailBtn.innerHTML = `<span>🚀 Thử gửi lại</span>`;
+                statusMsg.textContent = "❌ Có lỗi mạng xảy ra, bạn thử bấm gửi lại nhé!";
+                statusMsg.className = "text-center text-xs text-red-400 mt-2 font-medium block";
+            }
         });
 
         // Nút reset để bạn test
         document.getElementById('resetDemoBtn').addEventListener('click', () => {
             localStorage.removeItem('tet_lixi_result');
+            localStorage.removeItem('tet_lixi_claimed');
             spinsLeft = 1;
             spinsLeftEl.textContent = "1";
             currentAngle = 0;
+            
+            // Reset nút gửi
+            sendEmailBtn.disabled = false;
+            sendEmailBtn.innerHTML = `<span>🚀 Xác nhận & Gửi yêu cầu nhận tiền</span>`;
+            sendEmailBtn.className = "w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-red-950 font-bold text-sm shadow-lg hover:brightness-110 active:scale-98 transition cursor-pointer mt-2 flex items-center justify-center gap-2";
+            statusMsg.classList.add('hidden');
+            
             drawWheel(parseFloat(canvas.style.width));
         });
 
@@ -447,3 +518,4 @@
     </script>
 </body>
 </html>
+```
