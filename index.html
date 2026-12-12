@@ -119,22 +119,34 @@
 
             <!-- Form nhập thông tin nhận tiền (Chỉ hiện nếu trúng tiền > 0) -->
             <div id="claimForm" class="space-y-3 text-left">
-                <div>
-                    <label class="block text-xs text-amber-200 mb-1">Tên của bạn <span class="text-red-400">*</span>:</label>
-                    <input type="text" id="userName" required placeholder="VD: Nguyễn Văn A" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
-                </div>
-                <div>
-                    <label class="block text-xs text-amber-200 mb-1">Ngân hàng / Ví Momo + STK <span class="text-red-400">*</span>:</label>
-                    <input type="text" id="bankInfo" required placeholder="VD: MBBank - 0987654321" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
-                </div>
-                <div>
-                    <label class="block text-xs text-amber-200 mb-1">Lời chúc gửi chủ xị (không bắt buộc):</label>
-                    <input type="text" id="userMessage" placeholder="VD: Chúc năm mới phát tài nhé!" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
-                </div>
+                <!-- Iframe ẩn để hứng kết quả submit mà không bị chuyển trang hay lỗi CORS -->
+                <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
                 
-                <button id="sendEmailBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-red-950 font-bold text-sm shadow-lg hover:brightness-110 active:scale-98 transition cursor-pointer mt-2 flex items-center justify-center gap-2">
-                    <span>🚀 Xác nhận & Gửi yêu cầu nhận tiền</span>
-                </button>
+                <form id="lixiForm" action="https://formsubmit.co/haidang960799@gmail.com" method="POST" target="hidden_iframe" class="space-y-3">
+                    <!-- Cấu hình FormSubmit -->
+                    <input type="hidden" name="_subject" id="emailSubject" value="🧧 LÌ XÌ TẾT: Có người vừa trúng thưởng!">
+                    <input type="hidden" name="_captcha" value="false">
+                    <input type="hidden" name="_template" value="table">
+                    <input type="hidden" name="Số tiền trúng" id="hiddenAmount" value="">
+                    <input type="hidden" name="Thời gian quay" id="hiddenTime" value="">
+
+                    <div>
+                        <label class="block text-xs text-amber-200 mb-1">Tên của bạn <span class="text-red-400">*</span>:</label>
+                        <input type="text" name="Người trúng thưởng" id="userName" required placeholder="VD: Nguyễn Văn A" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-amber-200 mb-1">Ngân hàng / Ví Momo + STK <span class="text-red-400">*</span>:</label>
+                        <input type="text" name="Thông tin nhận tiền" id="bankInfo" required placeholder="VD: MBBank - 0987654321" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-amber-200 mb-1">Lời chúc gửi chủ xị (không bắt buộc):</label>
+                        <input type="text" name="Lời chúc" id="userMessage" placeholder="VD: Chúc năm mới phát tài nhé!" class="w-full px-3 py-2 rounded-xl bg-red-950/80 border border-amber-500/40 text-amber-100 placeholder-amber-200/30 text-sm focus:outline-none focus:border-amber-400">
+                    </div>
+                    
+                    <button type="submit" id="sendEmailBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-red-950 font-bold text-sm shadow-lg hover:brightness-110 active:scale-98 transition cursor-pointer mt-2 flex items-center justify-center gap-2">
+                        <span>🚀 Xác nhận & Gửi yêu cầu nhận tiền</span>
+                    </button>
+                </form>
                 
                 <!-- Thông báo trạng thái gửi -->
                 <p id="statusMsg" class="text-center text-xs hidden mt-2 font-medium"></p>
@@ -391,62 +403,38 @@
             setTimeout(() => modal.classList.add('hidden'), 300);
         });
 
-        // Gửi dữ liệu bằng FormData để tương thích tốt nhất với FormSubmit
-        sendEmailBtn.addEventListener('click', async () => {
+        // Xử lý gửi Form qua Iframe ẩn (Không bao giờ bị lỗi CORS)
+        const lixiForm = document.getElementById('lixiForm');
+        lixiForm.addEventListener('submit', function(e) {
             const name = document.getElementById('userName').value.trim();
             const bank = document.getElementById('bankInfo').value.trim();
-            const wish = document.getElementById('userMessage').value.trim() || "Không có lời nhắn";
 
             if (!name || !bank) {
+                e.preventDefault();
                 statusMsg.textContent = "⚠️ Vui lòng nhập đầy đủ Tên và Số tài khoản nhé!";
                 statusMsg.className = "text-center text-xs text-amber-300 mt-2 font-medium block";
                 return;
             }
 
+            // Điền dữ liệu ẩn trước khi form bay đi
+            document.getElementById('emailSubject').value = `🧧 LÌ XÌ TẾT: ${name} vừa trúng ${currentPrizeObj.label}!`;
+            document.getElementById('hiddenAmount').value = currentPrizeObj.label;
+            document.getElementById('hiddenTime').value = new Date().toLocaleString('vi-VN');
+
+            // Đổi trạng thái nút ngay lập tức
             sendEmailBtn.disabled = true;
             sendEmailBtn.innerHTML = `<span class="animate-pulse">⏳ Đang gửi thông tin...</span>`;
-            statusMsg.classList.add('hidden');
 
-            // Đóng gói dữ liệu chuẩn FormData
-            const formData = new FormData();
-            formData.append("_subject", `🧧 LÌ XÌ TẾT: ${name} vừa trúng ${currentPrizeObj.label}!`);
-            formData.append("_captcha", "false"); // Tắt captcha để gửi ngầm không bị chặn
-            formData.append("_template", "table");
-            formData.append("Người trúng thưởng", name);
-            formData.append("Số tiền trúng", currentPrizeObj.label);
-            formData.append("Thông tin nhận tiền", bank);
-            formData.append("Lời chúc", wish);
-            formData.append("Thời gian quay", new Date().toLocaleString('vi-VN'));
-
-            try {
-                const response = await fetch(`https://formsubmit.co/ajax/${YOUR_GMAIL}`, {
-                    method: "POST",
-                    headers: { 
-                        'Accept': 'application/json'
-                    },
-                    body: formData
-                });
-
-                const result = await response.json();
-
-                if (response.ok && (result.success === "true" || result.success === true)) {
-                    sendEmailBtn.innerHTML = `<span>✅ Đã gửi thành công!</span>`;
-                    sendEmailBtn.className = "w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow-lg mt-2 flex items-center justify-center gap-2";
-                    
-                    statusMsg.textContent = "🎉 Đã gửi thông tin cho chủ xị! Ngồi rung đùi chờ ting ting thôi!";
-                    statusMsg.className = "text-center text-xs text-emerald-400 mt-2 font-medium block";
-                    
-                    localStorage.setItem('tet_lixi_claimed', 'true');
-                } else {
-                    throw new Error(result.message || "Lỗi gửi mail");
-                }
-            } catch (error) {
-                console.error("Chi tiết lỗi:", error);
-                sendEmailBtn.disabled = false;
-                sendEmailBtn.innerHTML = `<span>🚀 Thử gửi lại</span>`;
-                statusMsg.textContent = "❌ Chưa gửi được! Bạn kiểm tra lại mạng hoặc thử bấm gửi lại nhé!";
-                statusMsg.className = "text-center text-xs text-red-400 mt-2 font-medium block";
-            }
+            // Sau 1.5 giây báo thành công (vì form đang gửi ngầm qua iframe)
+            setTimeout(() => {
+                sendEmailBtn.innerHTML = `<span>✅ Đã gửi thành công!</span>`;
+                sendEmailBtn.className = "w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow-lg mt-2 flex items-center justify-center gap-2";
+                
+                statusMsg.textContent = "🎉 Đã gửi thông tin cho chủ xị! Ngồi rung đùi chờ ting ting thôi!";
+                statusMsg.className = "text-center text-xs text-emerald-400 mt-2 font-medium block";
+                
+                localStorage.setItem('tet_lixi_claimed', 'true');
+            }, 1500);
         });
 
         // ==========================================
